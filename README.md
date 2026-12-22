@@ -154,7 +154,7 @@ Static files, no build step:
 
 ```bash
 python3 -m http.server 8000   # open http://localhost:8000 (Web Bluetooth works on localhost)
-npm test                      # unit tests for the DFU modules (Node ≥ 18)
+npm test                      # unit tests for the DFU modules (Node ≥ 21)
 ```
 
 The tests cover CBOR, SMP framing/fragmentation/reassembly, the MCUboot
