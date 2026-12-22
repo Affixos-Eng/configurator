@@ -1,0 +1,239 @@
+/* Firmware-update (DFU) tab styles, merged from Affixos-Eng/webdfu.
+   Shared tokens/components (buttons, cards, status) live in index.html. */
+
+.subtitle .led-hint { color: var(--white); font-weight: 500; }
+
+.steps {
+  text-align: left;
+  max-width: 420px;
+  margin: 0 auto 28px;
+  display: grid;
+  gap: 10px;
+}
+
+.step {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  font-size: 0.85rem;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.step-num {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--blue-dim);
+  border: 1px solid var(--border-blue);
+  color: var(--blue);
+  font-size: 0.7rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transform: translateY(4px);
+}
+
+@keyframes dfuBlink {
+  0%, 49% { background: var(--red);  box-shadow: 0 0 16px rgba(248, 113, 113, 0.5); }
+  50%, 100% { background: #60A5FA;   box-shadow: 0 0 16px rgba(96, 165, 250, 0.5); }
+}
+
+.slots { display: grid; gap: 8px; margin-bottom: 24px; }
+
+.slot {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 14px;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.slot-badge {
+  flex-shrink: 0;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 2px 8px;
+  border-radius: 4px;
+  color: var(--blue);
+  background: var(--blue-dim);
+  border: 1px solid var(--border-blue);
+}
+
+.slot-badge.active { color: var(--green); background: var(--green-dim); border-color: rgba(52, 211, 153, 0.3); }
+
+.slot-info { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.slot-info .ver { color: var(--white); font-weight: 600; }
+
+.slot-info .hash { font-size: 0.72rem; color: var(--dim); }
+
+.drop-zone {
+  border: 1.5px dashed var(--border-blue);
+  border-radius: 10px;
+  padding: 26px 18px;
+  text-align: center;
+  font-size: 0.85rem;
+  color: var(--muted);
+  cursor: pointer;
+  transition: border-color 0.2s, background 0.2s;
+  margin-bottom: 18px;
+}
+
+.drop-zone:hover, .drop-zone.dragover {
+  border-color: var(--blue);
+  background: var(--blue-dim);
+}
+
+.drop-zone.has-file { border-style: solid; border-color: rgba(52, 211, 153, 0.4); }
+
+.drop-zone .file-name { color: var(--white); font-weight: 600; }
+
+.drop-zone .file-meta { font-size: 0.75rem; color: var(--dim); margin-top: 4px; }
+
+.progress-wrap { margin: 0 0 18px; display: none; }
+
+.progress-wrap.visible { display: block; }
+
+.progress-track {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 4px;
+  background: linear-gradient(90deg, var(--blue), var(--blue-hover));
+  transition: width 0.15s linear;
+}
+
+.progress-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.75rem;
+  color: var(--dim);
+  margin-top: 6px;
+  letter-spacing: 0.03em;
+}
+
+details.advanced { margin-top: 18px; }
+
+details.advanced summary {
+  font-size: 0.75rem;
+  color: var(--dim);
+  cursor: pointer;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+
+details.advanced .adv-body {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+details.advanced input[type="number"] {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 12px;
+  color: var(--white);
+  font: inherit;
+  font-size: 0.85rem;
+  width: 90px;
+}
+
+details.advanced input[type="number"]:focus { outline: none; border-color: var(--blue); }
+
+.file-checks { font-size: 0.78rem; line-height: 1.55; margin: -6px 0 16px; display: grid; gap: 4px; }
+
+.file-checks .err { color: var(--red); }
+
+.file-checks .warn { color: #FBBF24; }
+
+.file-checks .okline { color: var(--muted); }
+
+.file-checks code { color: var(--white); font-size: 0.72rem; }
+
+.slot-flags { color: var(--dim); }
+
+.slot-empty { opacity: 0.7; }
+
+.slots-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+
+.slots-head .device-section-label { margin-bottom: 0; }
+
+.link-btn { background: none; border: none; color: var(--blue); font: inherit; font-size: 0.75rem; font-weight: 600; cursor: pointer; letter-spacing: 0.04em; text-transform: uppercase; }
+
+.link-btn:hover:not(:disabled) { color: var(--blue-hover); }
+
+.link-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+.warn-box {
+  background: rgba(251, 191, 36, 0.08); border: 1px solid rgba(251, 191, 36, 0.3);
+  color: #FBBF24; border-radius: 8px; padding: 10px 14px; font-size: 0.78rem; line-height: 1.5; margin-bottom: 18px;
+}
+
+.warn-box b { color: var(--white); }
+
+details.advanced .adv-grid { display: grid; grid-template-columns: auto 1fr; gap: 10px 12px; align-items: center; margin-top: 12px; font-size: 0.8rem; color: var(--muted); }
+
+details.advanced .adv-note { grid-column: 1 / -1; font-size: 0.74rem; color: var(--dim); line-height: 1.5; }
+
+.manual-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+
+.manual-actions .btn { padding: 8px 14px; font-size: 0.8rem; flex: 0 0 auto; }
+
+.done-card { background: var(--green-dim); border: 1px solid rgba(52,211,153,0.3); border-radius: 10px; padding: 16px 18px; margin-bottom: 18px; font-size: 0.82rem; color: var(--muted); line-height: 1.6; }
+
+.done-card b { color: var(--green); }
+
+.log { margin-top: 12px; max-height: 220px; overflow: auto; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; font: 0.72rem/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted); white-space: pre-wrap; }
+
+.log .e { color: var(--red); }
+
+/* DFU device LED: alternating red/blue like the board in DFU mode. */
+.device-led.dfu { animation: dfuBlink 0.4s linear infinite; }
+
+/* ── TABS (Configure / Firmware update) ─────────── */
+.tabs {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  margin: 0 auto 32px;
+  width: fit-content;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+}
+.tab {
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+  border-radius: 999px;
+  padding: 9px 20px;
+  cursor: pointer;
+  transition: color 0.15s, background 0.15s;
+}
+.tab:hover { color: var(--white); }
+.tab.active { color: #fff; background: var(--blue); }
+.tab:focus-visible { outline: 2px solid var(--blue-hover); outline-offset: 2px; }
