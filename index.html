@@ -691,6 +691,12 @@
 
       <div class="device-section-label">Device control</div>
       <div class="danger-actions">
+        <button type="button" class="btn btn-secondary hidden" id="enter-dfu">
+          <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 15V3"/><path d="M7 8l5-5 5 5"/><path d="M5 21h14"/>
+          </svg>
+          Enter DFU mode
+        </button>
         <button type="button" class="btn btn-secondary" id="reboot">
           <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/>
@@ -726,15 +732,18 @@
   const SETTINGS_UUID = '8b7e0003-2c15-4f3a-92c4-bdc3a17e5e21';
   const APPLY_UUID    = '8b7e0004-2c15-4f3a-92c4-bdc3a17e5e21';
   const ROLE_UUID     = '8b7e0005-2c15-4f3a-92c4-bdc3a17e5e21';
+  const DFU_UUID      = '8b7e0006-2c15-4f3a-92c4-bdc3a17e5e21';
 
   const APPLY_REBOOT = 0x01;
   const APPLY_FACTORY_RESET = 0x02;
+  const DFU_ENTER = 0x01;
 
   const $ = (id) => document.getElementById(id);
 
   let device = null;
   let settingsChar = null;
   let applyChar = null;
+  let dfuChar = null;
   let currentRole = null;
 
   function setStatus(text, kind = '') {
@@ -825,6 +834,11 @@
       settingsChar = await svc.getCharacteristic(SETTINGS_UUID);
       applyChar = await svc.getCharacteristic(APPLY_UUID);
 
+      // DFU characteristic only exists on DFU-capable firmware (LC13/LC14
+      // builds with MCUboot). Hide the button when it's absent.
+      dfuChar = await svc.getCharacteristic(DFU_UUID).catch(() => null);
+      $('enter-dfu').classList.toggle('hidden', !dfuChar);
+
       const fwView = await fwChar.readValue();
       const fwStr = new TextDecoder().decode(fwView);
       const roleView = await roleChar.readValue();
@@ -886,12 +900,33 @@
     if (device && device.gatt.connected) device.gatt.disconnect();
   }
 
+  let dfuRequested = false;
+
+  async function enterDfu() {
+    if (!dfuChar) return;
+    if (!confirm('Reboot into DFU mode? The device will flash red/blue and wait 60 s for the Web DFU tool.')) return;
+    try {
+      await dfuChar.writeValueWithResponse(new Uint8Array([DFU_ENTER]));
+      // Entry happens on disconnect — drop the link so the reboot fires now.
+      dfuRequested = true;
+      disconnect();
+    } catch (err) {
+      setStatus('DFU request failed: ' + describeAttError(err), 'error');
+    }
+  }
+
   function onDisconnected() {
     settingsChar = null;
     applyChar = null;
+    dfuChar = null;
     currentRole = null;
     showDevicePanel(false);
-    setStatus('Disconnected. Reboot the device to reconnect.');
+    if (dfuRequested) {
+      dfuRequested = false;
+      setStatus('Device is rebooting into DFU mode — open the Web DFU tool and connect within 60 s.', 'ok');
+    } else {
+      setStatus('Disconnected. Reboot the device to reconnect.');
+    }
   }
 
   $('connect').addEventListener('click', connect);
@@ -899,6 +934,7 @@
   $('reload').addEventListener('click', reloadSettings);
   $('disconnect').addEventListener('click', disconnect);
   $('reboot').addEventListener('click', () => sendApply(APPLY_REBOOT, 'Reboot'));
+  $('enter-dfu').addEventListener('click', enterDfu);
   $('factory-reset').addEventListener('click', () => {
     if (confirm('Factory reset will wipe persisted settings and reboot. Continue?')) {
       sendApply(APPLY_FACTORY_RESET, 'Factory reset');
