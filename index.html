@@ -3,11 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Affixos — Tag Configurator</title>
+  <title>Affixos — Device Configurator</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="icon" href="Affixos-logo.png" />
+  <link rel="stylesheet" href="css/dfu.css" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -576,10 +577,17 @@
   <a href="#" class="nav-logo">
     <img src="Affixos-logo.png" alt="Affixos" />
   </a>
-  <span class="nav-tag">Tag Configurator</span>
+  <span class="nav-tag">Device Configurator</span>
 </nav>
 
 <main>
+  <div class="tabs" role="tablist" aria-label="Mode">
+    <button type="button" class="tab active" role="tab" id="tab-config" data-view="config" aria-selected="true" aria-controls="view-config">Configure</button>
+    <button type="button" class="tab" role="tab" id="tab-update" data-view="update" aria-selected="false" aria-controls="view-update">Firmware update</button>
+  </div>
+
+  <!-- ═══ CONFIGURE VIEW ═══ -->
+  <div id="view-config" role="tabpanel" aria-labelledby="tab-config">
   <span class="eyebrow">BLE Configuration</span>
   <h1>Configure your UWB device</h1>
   <p class="subtitle">
@@ -718,13 +726,161 @@
       </div>
     </div>
   </section>
+  </div>
+
+  <!-- ═══ FIRMWARE UPDATE VIEW (merged from Affixos-Eng/webdfu) ═══ -->
+  <div id="view-update" class="hidden" role="tabpanel" aria-labelledby="tab-update">
+  <span class="eyebrow">Firmware update</span>
+  <h1>Update your UWB device over the air</h1>
+  <p class="subtitle">
+    Put the tag or anchor into DFU mode from the <b>Configure</b> tab, then connect
+    here within 60 seconds. A device in DFU mode flashes its
+    <span class="led-hint">red and blue LEDs alternately</span>.
+  </p>
+
+  <div id="dfu-unsupported" class="unsupported hidden">
+    Web Bluetooth is unavailable in this browser. Use desktop <b>Chrome</b> or <b>Edge</b> (or Chrome on Android),
+    served over <code>https://</code> or <code>http://localhost</code>. Safari, Firefox and iOS browsers do not support Web Bluetooth.
+  </div>
+
+  <div id="dfu-status" class="status">
+    <span class="status-dot"></span>
+    <span id="dfu-status-text">Ready to scan.</span>
+  </div>
+
+  <div id="dfu-done" class="done-card hidden"></div>
+
+  <!-- CONNECT VIEW -->
+  <div id="dfu-connect-view" class="connect-card">
+    <div class="connect-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 21h14"/>
+      </svg>
+    </div>
+    <h2 class="connect-title">Connect to a device in DFU mode</h2>
+    <div class="steps">
+      <div class="step"><span class="step-num">1</span><span>On the <b>Configure</b> tab, connect to the device during its 15&nbsp;s boot window and press <b>Enter DFU mode</b>.</span></div>
+      <div class="step"><span class="step-num">2</span><span>The device reboots and flashes red/blue — it stays in DFU mode for 60&nbsp;s waiting for you.</span></div>
+      <div class="step"><span class="step-num">3</span><span>Press the button below and pick the <code style="color:var(--blue)">UWB-DFU-…</code> entry.</span></div>
+    </div>
+    <button id="dfu-connect" class="btn btn-primary btn-large">
+      <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M7 7l10 10-5 5V2l5 5L7 17"/>
+      </svg>
+      Scan &amp; connect
+    </button>
+  </div>
+
+  <!-- DEVICE PANEL -->
+  <section id="dfu-device" class="device-panel hidden">
+    <div class="device-header">
+      <div class="device-led dfu" aria-hidden="true"></div>
+      <div class="device-header-text">
+        <div class="device-name" id="dfu-device-name"></div>
+        <div class="device-meta">DFU mode · mcumgr SMP over BLE</div>
+      </div>
+    </div>
+
+    <div class="device-body">
+      <div class="slots-head">
+        <div class="device-section-label">Images on device</div>
+        <button id="refresh" class="link-btn" type="button">Refresh</button>
+      </div>
+      <div id="slots" class="slots">
+        <div class="slot"><span class="slot-info">Reading…</span></div>
+      </div>
+
+      <div class="device-section-label">New firmware</div>
+      <div id="drop-zone" class="drop-zone" tabindex="0" role="button" aria-label="Choose firmware file">
+        <span id="drop-label">Drop <b>zephyr.signed.bin</b> here or click to browse</span>
+      </div>
+      <input type="file" id="file-input" accept=".bin,application/octet-stream" class="hidden" />
+      <div id="file-checks" class="file-checks"></div>
+
+      <div id="progress" class="progress-wrap">
+        <div class="progress-track"><div id="progress-fill" class="progress-fill"></div></div>
+        <div class="progress-label">
+          <span id="progress-pct">0%</span>
+          <span id="progress-rate"></span>
+        </div>
+      </div>
+
+      <div class="warn-box">
+        Keep this tab open and the device powered. <b>Don't disconnect mid-update</b> — the device reboots
+        as soon as the link drops. The firmware is <b>upgrade-only</b>: there is no automatic rollback, so try new
+        images on a bench board first.
+      </div>
+
+      <div class="form-actions">
+        <button id="upload" class="btn btn-primary" disabled>
+          <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 15V3"/><path d="M7 8l5-5 5 5"/><path d="M5 21h14"/>
+          </svg>
+          Upload &amp; install
+        </button>
+        <button id="cancel" class="btn btn-secondary hidden">Cancel upload</button>
+        <button id="dfu-disconnect" class="btn btn-secondary">
+          <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 6L6 18M6 6l12 12"/>
+          </svg>
+          Disconnect
+        </button>
+      </div>
+
+      <details class="advanced">
+        <summary>Manual steps</summary>
+        <p class="adv-note" style="margin-top:10px">
+          “Upload &amp; install” runs upload → test → reset. These buttons run the steps one at a time.
+          With the current firmware (MCUboot upgrade-only, SMP only available during the DFU window) a
+          <b>test</b> mark already installs the image on reset and no <b>confirm</b> is needed (or possible after reboot);
+          confirm is provided for firmware that uses swap mode.
+        </p>
+        <div class="manual-actions">
+          <button id="m-upload" class="btn btn-secondary" disabled>Upload only</button>
+          <button id="m-test" class="btn btn-secondary" disabled>Mark for test</button>
+          <button id="m-confirm" class="btn btn-secondary" disabled>Confirm</button>
+          <button id="m-reset" class="btn btn-secondary">Reset device</button>
+          <button id="m-erase" class="btn btn-danger">Erase slot 1</button>
+          <button id="m-echo" class="btn btn-secondary">Link test</button>
+        </div>
+      </details>
+
+      <details class="advanced">
+        <summary>Advanced</summary>
+        <div class="adv-grid">
+          <label for="mtu">GATT write size</label>
+          <span><input type="number" id="mtu" min="20" max="509" value="140" /> bytes</span>
+          <label for="frame">Max SMP frame</label>
+          <span><input type="number" id="frame" min="256" max="2400" value="2048" /> bytes</span>
+          <div class="adv-note">
+            Write size must fit the negotiated ATT MTU minus 3 (the firmware allows MTU 498; macOS typically gives ~185).
+            140 is safe on every desktop stack; use 20 only for an MTU-23 link. Changing it after a stall requires
+            re-entering DFU mode. SMP frames larger than one write are split and reassembled by the device.
+          </div>
+        </div>
+      </details>
+
+      <details class="advanced">
+        <summary>Log</summary>
+        <div id="log" class="log"></div>
+      </details>
+    </div>
+  </section>
+  </div>
 </main>
 
 <footer>
-  Affixos UWB IPS Tag Configurator · BLE service
+  Affixos UWB IPS Device Configurator · config service
   <code style="color:var(--muted);font-size:0.75rem">8b7e0001-…</code>
+  · DFU (mcumgr SMP) <code style="color:var(--muted);font-size:0.75rem">8d53dc1d-…</code>
 </footer>
 
+<script src="js/cbor.js"></script>
+<script src="js/smp.js"></script>
+<script src="js/mcuboot.js"></script>
+<script src="js/upload.js"></script>
+<script src="js/ble.js"></script>
+<script src="js/dfu.js"></script>
 <script>
   // ── BLE CONSTANTS ───────────────────────────────────────────────────────────
   const SERVICE_UUID  = '8b7e0001-2c15-4f3a-92c4-bdc3a17e5e21';
@@ -904,7 +1060,7 @@
 
   async function enterDfu() {
     if (!dfuChar) return;
-    if (!confirm('Reboot into DFU mode? The device will flash red/blue and wait 60 s for the Web DFU tool.')) return;
+    if (!confirm('Reboot into DFU mode? The device will flash red/blue and wait 60 s for a firmware upload.')) return;
     try {
       await dfuChar.writeValueWithResponse(new Uint8Array([DFU_ENTER]));
       // Entry happens on disconnect — drop the link so the reboot fires now.
@@ -923,11 +1079,34 @@
     showDevicePanel(false);
     if (dfuRequested) {
       dfuRequested = false;
-      setStatus('Device is rebooting into DFU mode — open the Web DFU tool and connect within 60 s.', 'ok');
+      setStatus('Device rebooted into DFU mode.', 'ok');
+      showView('update');
+      const dfu = window.Affixos && window.Affixos.dfuUi;
+      if (dfu && !dfu.isConnected()) {
+        dfu.setStatus('Device is rebooting into DFU mode (red/blue LEDs). Press Scan & connect and pick UWB-DFU-… within 60 s.', 'ok');
+      }
     } else {
       setStatus('Disconnected. Reboot the device to reconnect.');
     }
   }
+
+  // ── TABS ────────────────────────────────────────────────────────────────────
+  // #update in the URL opens the Firmware update tab directly (old webdfu links).
+  function showView(name) {
+    for (const t of document.querySelectorAll('.tab')) {
+      const on = t.dataset.view === name;
+      t.classList.toggle('active', on);
+      t.setAttribute('aria-selected', String(on));
+      $('view-' + t.dataset.view).classList.toggle('hidden', !on);
+    }
+    const hash = name === 'update' ? '#update' : '';
+    if (location.hash !== hash) history.replaceState(null, '', location.pathname + location.search + hash);
+  }
+  for (const t of document.querySelectorAll('.tab')) {
+    t.addEventListener('click', () => showView(t.dataset.view));
+  }
+  window.addEventListener('hashchange', () => showView(location.hash === '#update' ? 'update' : 'config'));
+  showView(location.hash === '#update' ? 'update' : 'config');
 
   $('connect').addEventListener('click', connect);
   $('settings-form').addEventListener('submit', saveSettings);
