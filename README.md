@@ -112,6 +112,14 @@ re-enter DFU mode and reconnect: slot 0 should show the new version.
 - **Image list or "test" reply times out:** the link MTU is too small for the
   reply (see the firmware caveats below). The page falls back to the hash in
   the image file. If the upload itself stalls, lower **GATT write size**.
+- **"This image is already running on the device":** the file has the same
+  MCUboot image hash as slot 0. That hash covers the header and payload but
+  not the signature, so re-signing the same build doesn't change it. MCUboot
+  can't install an image over itself; Zephyr 3.1 firmware accepts the upload,
+  then rejects the install with a bare `unknown error (rc=1)`. The page now
+  blocks the upload instead. Bump the version in
+  `app/uwb_ips/common/version.h`, rebuild, and upload the new
+  `zephyr.signed.bin`.
 - **Enter DFU mode missing on an LC13/LC14:** the board is running pre-DFU
   firmware, or Chrome cached the old GATT table. Forget the device in
   `chrome://bluetooth-internals` (or in macOS Bluetooth settings) and

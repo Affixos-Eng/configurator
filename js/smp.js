@@ -217,6 +217,19 @@
     }));
   }
 
+  /**
+   * The image-list entry (from normalizeImageList) whose hash equals `hash`
+   * (Uint8Array or hex string), or null. Used to spot an upload that is
+   * byte-for-byte the firmware already running: MCUboot's image hash covers
+   * header + payload but not the signature, so a re-signed copy of the same
+   * build has the same hash as slot 0.
+   */
+  function findImageByHash(images, hash) {
+    if (!hash || !images) return null;
+    const hex = typeof hash === 'string' ? hash.toLowerCase() : bytesToHex(hash);
+    return images.find((i) => i.hashHex && i.hashHex.toLowerCase() === hex) || null;
+  }
+
   const commands = {
     imageList: (c, opts) => c.request(OP.READ, GROUP.IMG, IMG_ID.STATE, {}, opts).then(normalizeImageList),
     /** Mark an image for install on next boot. confirm=false => "test", true => permanent. */
@@ -233,6 +246,6 @@
   return {
     SMP_SERVICE_UUID, SMP_CHAR_UUID, OP, GROUP, OS_ID, IMG_ID, HEADER_LEN, MGMT_RC, IMG_RC,
     SmpError, describeError, buildHeader, parseHeader, encodeFrame, fragment,
-    FrameReassembler, SmpClient, checkResponse, normalizeImageList, bytesToHex, commands,
+    FrameReassembler, SmpClient, checkResponse, normalizeImageList, bytesToHex, findImageByHash, commands,
   };
 });

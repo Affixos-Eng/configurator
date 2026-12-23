@@ -151,3 +151,17 @@ test('commands: setPending sends hash+confirm; erase and reset target the right 
   assert.deepEqual(seen[2].slice(0, 3), [0, 5, 2]);
   assert.deepEqual(seen[3].slice(0, 3), [1, 0, 0]);
 });
+
+test('findImageByHash matches the slot with the same image hash (bytes or hex)', () => {
+  const h0 = new Uint8Array(32).fill(0xab);
+  const h1 = new Uint8Array(32).fill(0x01);
+  const images = [
+    { slot: 0, active: true, hashHex: smp.bytesToHex(h0) },
+    { slot: 1, active: false, hashHex: smp.bytesToHex(h1) },
+  ];
+  assert.equal(smp.findImageByHash(images, h0).slot, 0);
+  assert.equal(smp.findImageByHash(images, smp.bytesToHex(h1).toUpperCase()).slot, 1);
+  assert.equal(smp.findImageByHash(images, new Uint8Array(32)), null);
+  assert.equal(smp.findImageByHash(images, null), null);
+  assert.equal(smp.findImageByHash([{ slot: 1, hashHex: '' }], h1), null);
+});
