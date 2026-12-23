@@ -37,12 +37,25 @@
     $('dfu-device').classList.toggle('hidden', !show);
     $('dfu-connect-view').classList.toggle('hidden', show);
   }
+  // The running slot already holding this exact image (same MCUboot hash), or null.
+  // MCUboot's hash covers header + payload, not the signature, so re-signing the
+  // same build does not make it a different image.
+  function runningCopyOfFile() {
+    if (!file || !file.check.ok || !file.check.hash) return null;
+    const hit = smp.findImageByHash(images, file.check.hash);
+    return hit && (hit.active || hit.slot === 0) ? hit : null;
+  }
+  function sameImageMsg(img) {
+    return 'This image is already running on the device (slot ' + img.slot + ', v' + img.version + ', same image hash). ' +
+      'MCUboot can\'t install an image over itself: the device would accept the upload, then reject the install with ' +
+      '"unknown error (rc=1)". Bump the version in app/uwb_ips/common/version.h, rebuild, and upload the new zephyr.signed.bin.';
+  }
   function fmtKB(n) { return (n / 1024).toFixed(1) + ' KB'; }
   function fmtEta(s) { return s == null || !isFinite(s) ? '' : s >= 60 ? Math.floor(s / 60) + 'm ' + Math.round(s % 60) + 's left' : Math.round(s) + 's left'; }
 
   function refreshButtons() {
     const connected = !!client && transport && transport.connected;
-    const canUpload = connected && !busy && file && file.check.ok;
+    const canUpload = connected && !busy && file && file.check.ok && !runningCopyOfFile();
     $('upload').disabled = !canUpload;
     $('m-upload').disabled = !canUpload;
     $('refresh').disabled = !connected || busy;
@@ -83,6 +96,8 @@
   async function refreshSlots(opts) {
     images = await smp.commands.imageList(client, opts);
     renderSlots();
+    if (file) renderFile();   // re-check the picked file against what the device runs
+    refreshButtons();
     log('Image list: ' + images.map((i) => 'slot' + i.slot + ' v' + i.version + (i.hashHex ? ' ' + i.hashHex.slice(0, 8) : '')).join(', '));
     return images;
   }
@@ -108,7 +123,9 @@
       refreshButtons();
       try {
         await refreshSlots();
-        setStatus(file ? 'Connected. Ready to upload.' : 'Connected. Pick a signed firmware image.', 'ok');
+        const dup = runningCopyOfFile();
+        if (dup) setStatus(sameImageMsg(dup), 'error');
+        else setStatus(file ? 'Connected. Ready to upload.' : 'Connected. Pick a signed firmware image.', 'ok');
       } catch (e) {
         images = []; renderSlots();
         fail('Connected, but the image list failed', e);
@@ -147,7 +164,9 @@
       const check = mcuboot.validateImage(bytes);
       file = { name: f.name, bytes, check };
       renderFile();
+      const dup = runningCopyOfFile();
       if (!check.ok) setStatus(f.name + ': ' + check.errors[0], 'error');
+      else if (dup) setStatus(sameImageMsg(dup), 'error');
       else setStatus('Image v' + check.header.versionString + ' ready to ' + (client ? 'upload.' : 'upload once connected.'), 'ok');
       refreshButtons();
     };
@@ -158,7 +177,8 @@
   function renderFile() {
     const dz = $('drop-zone');
     const c = file.check;
-    dz.classList.toggle('has-file', c.ok);
+    const dup = runningCopyOfFile();
+    dz.classList.toggle('has-file', c.ok && !dup);
     const label = $('drop-label'); label.textContent = '';
     const nm = document.createElement('span'); nm.className = 'file-name'; nm.textContent = file.name;
     const meta = document.createElement('div'); meta.className = 'file-meta';
@@ -168,6 +188,7 @@
     const box = $('file-checks'); box.textContent = '';
     const add = (cls, text) => { const d = document.createElement('div'); d.className = cls; d.textContent = text; box.appendChild(d); };
     c.errors.forEach((e) => add('err', '✕ ' + e));
+    if (dup) add('err', '✕ ' + sameImageMsg(dup));
     c.warnings.forEach((w) => add('warn', '⚠ ' + w));
     if (c.ok) {
       add('okline', '✓ MCUboot header OK (magic 0x96f3b83d, ' + c.signatures.join('/') + ' signature)');
@@ -226,11 +247,19 @@
       const s1 = list.find((i) => i.slot === 1);
       if (!s1 || !s1.hash) throw new Error('Uploaded image is not visible in slot 1 (device rejected it?)');
       if (want && s1.hashHex !== smp.bytesToHex(want)) throw new Error('Slot 1 hash does not match the file — the upload is corrupt, retry it.');
+      assertNotRunning(list, s1);
       return s1.hash;
     } catch (e) {
       if (e.timeout && want) { log('Image list timed out; using the hash from the image file.', true); return want; }
       throw e;
     }
+  }
+
+  // Backstop for the install step: marking slot 1 when it holds the running image
+  // fails on the device with a bare "unknown error (rc=1)", so say why instead.
+  function assertNotRunning(list, s1) {
+    const running = list.find((i) => i.slot !== 1 && (i.active || i.slot === 0));
+    if (running && s1 && s1.hashHex && running.hashHex === s1.hashHex) throw new Error(sameImageMsg(running));
   }
 
   async function markTest(hash) {
@@ -287,6 +316,7 @@
       const s1 = images.find((i) => i.slot === 1);
       const hash = s1 && s1.hash ? s1.hash : (file && file.check.hash);
       if (!hash) throw new Error('No image in slot 1 to mark. Upload one first.');
+      assertNotRunning(images, s1 && s1.hash ? s1 : { hashHex: smp.bytesToHex(hash) });
       const ok = await markTest(hash);
       setStatus(ok ? 'Slot 1 marked for test. Reset the device to install it.' : 'Mark sent but not acknowledged.', ok ? 'ok' : 'busy');
     }));
